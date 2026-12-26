@@ -1,0 +1,70 @@
+{
+ "@context": {
+  "VSEKAI": "https://v-sekai.org/",
+  "domain": "VSEKAI:planning/domain/"
+ },
+ "@type": "domain:Problem",
+ "name": "atelier_petite_problem",
+ "domain": "atelier_character",
+ "source": "interactor-taskweft-persona",
+ "version": "0.1.0",
+ "description": "Training example from the editor's starter construction: the petite survey body is held; face, hair, outfit, pose, voice and export are open, and no exposure tier is held. No token is held. The goals are a finished exported character and the sheer tier (tights and garter), uncensored.",
+ "variables": [
+  {
+   "name": "char",
+   "type": "int",
+   "init": {
+    "1": 1,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0,
+    "7": 0
+   }
+  },
+  {
+   "name": "nsfw",
+   "type": "int",
+   "init": {
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0
+   }
+  },
+  {
+   "name": "token",
+   "type": "int",
+   "init": {
+    "gpu": 0,
+    "pack": 0,
+    "solver": 0
+   }
+  }
+ ],
+ "capabilities": {
+  "entities": {},
+  "graph": {
+   "edges": []
+  }
+ },
+ "todo_list": [
+  {
+   "goal": [
+    {
+     "pointer": "/char/7",
+     "eq": 1
+    }
+   ]
+  },
+  {
+   "goal": [
+    {
+     "pointer": "/nsfw/3",
+     "eq": 1
+    }
+   ]
+  }
+ ]
+}

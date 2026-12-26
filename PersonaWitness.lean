@@ -8,6 +8,7 @@ import Persona.Director
 
 open Persona
 open Persona.Demo
+open Lean
 
 namespace PersonaWitness
 
@@ -437,10 +438,115 @@ def composeChecks : IO (List Check) := do
     { name := "compose INVARIANT one document composes to the plan it gives alone", ok := planOfMerge [a] == stepKeys (Persona.Jsonld.planOf a prob) },
     { name := "compose INVARIANT an empty list of documents composes to a refusal, not a crash", ok := failed [] || (planOfMerge [] != expectAB) }]
 
+/-- The atelier character domain: a generation plan for the editor's starter
+construction (petite body, sheer tier) and its refusals. -/
+def atelierChecks (dom prob gold : String) : List Check :=
+  let ask := fun (pr : String) => Persona.Jsonld.planOf dom pr
+  [ { name := "atelier: the planner's plan equals the gold plan",
+      ok := (ask prob).trim == gold.trim }
+  , { name := "atelier: a gold plan with one step changed does not match",
+      ok := (ask prob).trim != (gold.replace "settle-4" "settle-9").trim }
+  , { name := "atelier: the plan names its domain and its problem",
+      ok := (gold.splitOn "\"domain\":\"atelier_character\"").length == 2
+        && (gold.splitOn "\"problem\":\"atelier_petite_problem\"").length == 2 }
+  , { name := "atelier: a goal the problem does not declare is refused",
+      ok := (ask (prob.replace "/char/7" "/char/9")).contains "undeclared_goal" }
+  , { name := "atelier: goals that already hold need no step",
+      ok := !(ask (prob.replace "\"3\": 0,\n    \"4\": 0" "\"3\": 1,\n    \"4\": 1")).contains "\"action\":\"expose-3\""
+        && !(ask (prob.replace "\"3\": 0,\n    \"4\": 0" "\"3\": 1,\n    \"4\": 1")).contains "\"action\":\"settle-4\"" }
+  , { name := "atelier: a domain that is not JSON is refused",
+      ok := (Persona.Jsonld.planOf "{" prob).contains "bad_domain" }
+  , { name := "atelier: a problem that is not JSON is refused",
+      ok := (ask "{").contains "bad_problem" }
+  , { name := "atelier: a problem with no goal is refused",
+      ok := (ask (prob.replace "\"todo_list\"" "\"todos\"")).contains "no_goal" }
+  ]
+
+/-- Seeded frontier levels for the atelier domain. A level is a problem family
+with fixed attributes; each seed is a distinct problem, not a repeat. Success
+is defined before the run: a positive seed succeeds when the plan reaches,
+a refusal seed when the expected refusal by name appears. Regret is
+`1[s >= 1] - s/8` per level; a level counts only at 8 of 8. -/
+def atelierProblem (name : String) (charHeld : List Nat) (nsfwHeld : List Nat)
+    (tokensHeld : List String) (goals : List String) : String :=
+  let heldNum := fun (k : Nat) (held : List Nat) => if held.contains k then (1 : Json) else (0 : Json)
+  let charInit := Json.mkObj ((List.range 7).map fun i => (toString (i + 1), heldNum (i + 1) charHeld))
+  let nsfwInit := Json.mkObj ((List.range 4).map fun i => (toString (i + 1), heldNum (i + 1) nsfwHeld))
+  let tokenInit := Json.mkObj (["gpu", "pack", "solver"].map
+    fun k => (k, if tokensHeld.contains k then (1 : Json) else (0 : Json)))
+  (Json.mkObj [
+    ("name", Json.str name)
+  , ("variables", Json.arr #[Json.mkObj [("name", Json.str "char"), ("type", Json.str "int"), ("init", charInit)],
+                            Json.mkObj [("name", Json.str "nsfw"), ("type", Json.str "int"), ("init", nsfwInit)],
+                            Json.mkObj [("name", Json.str "token"), ("type", Json.str "int"), ("init", tokenInit)]])
+  , ("todo_list", Json.arr (goals.map (fun g =>
+      Json.mkObj [("goal", Json.arr #[Json.mkObj [("pointer", Json.str g), ("eq", (1 : Json))]])])).toArray)
+  ]).compress
+
+/-- One seed: a problem, what success means, and how to judge it. -/
+structure FrontierSeed where
+  name : String
+  problem : String
+  expect : String  -- "reached", or a refusal name
+
+def seed (name : String) (problem : String) (expect : String) : FrontierSeed :=
+  ⟨name, problem, expect⟩
+
+def frontierLevels (dom : String) : List (String × List FrontierSeed) :=
+  let base := atelierProblem
+  [ ("stage", (([2, 3, 4, 5, 6, 7].map fun k =>
+        seed s!"stage /char/{k}" (base s!"stage-{k}" [1] [] [] [s!"/char/{k}"]) "reached")
+      ++ [ seed "stage /char/7 char pre-held" (base "stage-pre" [1, 2, 3] [] [] ["/char/7"]) "reached"
+         , seed "stage /char/7 tokens pre-held" (base "stage-tok" [1] [] ["gpu", "pack", "solver"] ["/char/7"]) "reached" ]
+    |>.take 8) )
+  , ("nsfw", (([1, 2, 3, 4].map fun k =>
+        seed s!"nsfw /nsfw/{k}" (base s!"nsfw-{k}" [1] [] [] [s!"/nsfw/{k}"]) "reached")
+      ++ [ seed "nsfw /nsfw/4 outfit pre-held" (base "nsfw-out" [1, 2, 3, 4] [] [] ["/nsfw/4"]) "reached"
+         , seed "nsfw /nsfw/4 solver pre-held" (base "nsfw-sol" [1] [] ["solver"] ["/nsfw/4"]) "reached"
+         , seed "nsfw /nsfw/2 tier pre-held" (base "nsfw-tier" [1] [1] [] ["/nsfw/2"]) "reached"
+         , seed "nsfw /nsfw/4 tokens pre-held" (base "nsfw-tok" [1] [] ["gpu", "pack", "solver"] ["/nsfw/4"]) "reached" ]
+    |>.take 8) )
+  , ("refusal", [
+      seed "undeclared /char/9" (base "ref-1" [1] [] [] ["/char/9"]) "undeclared_goal"
+    , seed "undeclared /nsfw/5" (base "ref-2" [1] [] [] ["/nsfw/5"]) "undeclared_goal"
+    , seed "undeclared /char/0" (base "ref-3" [1] [] [] ["/char/0"]) "undeclared_goal"
+    , seed "bad domain" (base "ref-4" [1] [] [] ["/char/7"]) "bad_domain"
+    , seed "bad problem" "{" "bad_problem"
+    , seed "no goal" (base "ref-6" [1] [] [] []) "no_goal"
+    , seed "solver never acquired" (base "ref-7" [1] [] [] ["/char/7"]) "unreachable"
+    , seed "nsfw tier undeclared" (base "ref-8" [1] [] [] ["/nsfw/0"]) "undeclared_goal" ] )
+  , ("looks", [
+      seed "petite sheer" (base "look-petite" [1] [] [] ["/char/7", "/nsfw/3"]) "reached"
+    , seed "heather tights" (base "look-heather" [1] [] [] ["/nsfw/3"]) "reached"
+    , seed "slip dress" (base "look-slip" [1] [] [] ["/nsfw/2"]) "reached"
+    , seed "plaid mini" (base "look-plaid" [1] [] [] ["/nsfw/1"]) "reached"
+    , seed "mesh top" (base "look-mesh" [1] [] [] ["/nsfw/3"]) "reached"
+    , seed "lace tie" (base "look-lace" [1] [] [] ["/nsfw/2"]) "reached"
+    , seed "cutoff" (base "look-cutoff" [1] [] [] ["/nsfw/1"]) "reached"
+    , seed "tights only, outfit held" (base "look-tights" [1, 2, 3, 4] [] [] ["/nsfw/3"]) "reached" ] )
+  ]
+
+def frontierChecks (dom : String) : List Check :=
+  (frontierLevels dom).map fun (level, seeds) =>
+    let judge := fun (seed : FrontierSeed) =>
+      let out := if seed.name == "bad domain" then Persona.Jsonld.planOf "{" seed.problem
+        else if seed.name == "solver never acquired"
+          then Persona.Jsonld.planOf (dom.replace "\"pointer/set\": \"/token/solver\"" "\"pointer/set\": \"/token/solver9\"") seed.problem
+          else Persona.Jsonld.planOf dom seed.problem
+      if seed.expect == "reached"
+      then ((Json.parse out).toOption.bind (fun j => (j.getObjVal? "reached").toOption.bind (fun v => v.getBool?.toOption))).getD false
+      else out.contains seed.expect
+    let s := (seeds.filter judge).length
+    { name := s!"frontier {level}: {s}/{seeds.length} (regret {if s >= 1 then 8 - s else 0}/8)",
+      ok := s == seeds.length }
+
 def run : IO UInt32 := do
   let dom ← IO.FS.readFile "domains/campus-sample.jsonld"
   let prob ← IO.FS.readFile "problems/campus-sample.jsonld"
   let gold ← IO.FS.readFile "plans/campus-sample.jsonld"
+  let adom ← IO.FS.readFile "domains/atelier-character.jsonld"
+  let aprog ← IO.FS.readFile "problems/atelier-character.jsonld"
+  let agold ← IO.FS.readFile "plans/atelier-character.jsonld"
   let rdom ← IO.FS.readFile "domains/campus-sample-reach.jsonld"
   let rprob ← IO.FS.readFile "problems/campus-sample-reach.jsonld"
   let g ← gtpyhopChecks
@@ -458,7 +564,7 @@ def run : IO UInt32 := do
   let uy ← unigoalChecks "simple_hgn"
   let ut ← unigoalChecks "pyhop_simple_travel_example"
   let cc ← composeChecks
-  let checks := checks ++ campusChecks dom prob gold rdom rprob ++ g ++ pc ++ kc ++ ec ++ gc ++ vc ++ bc ++ bh ++ uh ++ ug ++ ul ++ us ++ uy ++ ut ++ cc
+  let checks := checks ++ campusChecks dom prob gold rdom rprob ++ atelierChecks adom aprog agold ++ frontierChecks adom ++ g ++ pc ++ kc ++ ec ++ gc ++ vc ++ bc ++ bh ++ uh ++ ug ++ ul ++ us ++ uy ++ ut ++ cc
   for c in checks do
     let tag := if c.ok then "ok  " else "FAIL"
     IO.println s!"  [{tag}] {c.name}"
