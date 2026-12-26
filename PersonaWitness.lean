@@ -549,6 +549,16 @@ def snapRange (v : Float) (lo hi : Nat) : Nat :=
 def snapCode (levels : List Nat) (raw : List Float) : List Nat :=
   (levels.zip raw).map (fun p => snapRange p.2 0 (p.1 - 1))
 
+/-- Slider snapping, as a character generator does it: clamp to the slider
+range, then round to the nearest step. -/
+def snapSlider (v : Float) (lo hi step : Float) : Float :=
+  let c := min (max v lo) hi
+  lo + (Float.floor ((c - lo) / step + 0.5)).toInt32.toFloat * step
+
+/-- Category snapping: a raw emission rounds to the nearest valid category
+index and clamps to the category list. -/
+def snapCategory (v : Float) (count : Nat) : Nat := snapRange v 0 (count - 1)
+
 def jankyLmChecks (dom : String) : List Check :=
   let cb : Codebook := { levels := [4, 4] }
   let snapStage := fun v => snapRange v 1 7
@@ -583,6 +593,13 @@ def jankyLmChecks (dom : String) : List Check :=
   , { name := "janky LM: an NSFW tier emission off by ±0.4 snaps to the same tier and reaches",
       ok := ((List.range 4).map (fun k => k + 1)).all (fun k =>
         reaches [s!"/nsfw/{snapTier (k.toFloat + 0.4)}"] && reaches [s!"/nsfw/{snapTier (k.toFloat - 0.4)}"]) }
+  , { name := "janky LM: a body slider snaps to its step and clamps to its range",
+      ok := snapSlider 37.4 (-100) 100 10 == 40 && snapSlider 37.6 (-100) 100 10 == 40
+        && snapSlider (-104) (-100) 100 10 == -100 && snapSlider 99 (-100) 100 10 == 100
+        && snapSlider 162 (-100) 100 10 == 100 }
+  , { name := "janky LM: a category emission snaps to the nearest valid category",
+      ok := snapCategory 2.6 6 == 3 && snapCategory (-0.4) 6 == 0 && snapCategory 9 6 == 5
+        && snapCategory 0.4 6 == 0 && snapCategory 4.5 6 == 5 }
   ]
 
 def run : IO UInt32 := do
