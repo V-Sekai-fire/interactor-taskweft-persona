@@ -540,6 +540,51 @@ def frontierChecks (dom : String) : List Check :=
     { name := s!"frontier {level}: {s}/{seeds.length} (regret {if s >= 1 then 8 - s else 0}/8)",
       ok := s == seeds.length }
 
+/-- The janky language model: it emits raw floats, and robust FSQ snapping
+rounds each to the nearest level and clamps it to the range the codebook
+holds. The planner then sees only codes the codebook holds. -/
+def snapRange (v : Float) (lo hi : Nat) : Nat :=
+  min (max ((Float.floor (v + 0.5)).toInt32.toInt) (lo : Int)) (hi : Int) |>.toNat
+
+def snapCode (levels : List Nat) (raw : List Float) : List Nat :=
+  (levels.zip raw).map (fun p => snapRange p.2 0 (p.1 - 1))
+
+def jankyLmChecks (dom : String) : List Check :=
+  let cb : Codebook := { levels := [4, 4] }
+  let snapStage := fun v => snapRange v 1 7
+  let snapTier := fun v => snapRange v 1 4
+  let ask : List String → String := fun goals =>
+    let prob := atelierProblem "janky" [1] [] [] goals
+    Persona.Jsonld.planOf dom prob
+  let reaches : List String → Bool := fun goals =>
+    ((Json.parse (ask goals)).toOption.bind (fun j =>
+      (j.getObjVal? "reached").toOption.bind (fun v => v.getBool?.toOption))).getD false
+  let allCodes := (List.range 4).flatMap (fun a => (List.range 4).map (fun b => [a, b]))
+  [ { name := "janky LM: snapping rounds and clamps to the codebook range",
+      ok := snapRange 7.6 0 7 == 7 && snapRange (-1.3) 0 7 == 0
+        && snapRange 3.5 0 7 == 4 && snapRange 3.4 0 7 == 3 }
+  , { name := "janky LM: a snapped code is held by the Demo codebook",
+      ok := cb.holds (snapCode [4, 4] [1.6, 3.9]) && snapCode [4, 4] [1.6, 3.9] == [2, 3] }
+  , { name := "janky LM: every Demo code survives a ±0.4 perturbation after snapping",
+      ok := allCodes.all (fun code =>
+        snapCode [4, 4] (code.map (·.toFloat)) == code
+        && snapCode [4, 4] (code.map (fun x => x.toFloat + 0.4)) == code
+        && snapCode [4, 4] (code.map (fun x => x.toFloat - 0.4)) == code) }
+  , { name := "janky LM: mixed-radix index of a snapped code round-trips",
+      ok := cb.index (snapCode [4, 4] [0.2, 0.2]) == 0
+        && cb.index (snapCode [4, 4] [1.2, 3.2]) == 13
+        && cb.index (snapCode [4, 4] [3.2, 3.2]) == 15 }
+  , { name := "janky LM: a stage emission off by ±0.4 snaps to the same goal and reaches",
+      ok := ((List.range 7).map (fun k => k + 1)).all (fun k =>
+        reaches [s!"/char/{snapStage (k.toFloat + 0.4)}"] && reaches [s!"/char/{snapStage (k.toFloat - 0.4)}"]) }
+  , { name := "janky LM: a wild stage emission clamps to a held goal, never a crash",
+      ok := (ask [s!"/char/{snapStage 9.9}"]).contains "\"reached\":true"
+        && (ask [s!"/char/{snapStage (-2.0)}"]).contains "\"steps\":[]" }
+  , { name := "janky LM: an NSFW tier emission off by ±0.4 snaps to the same tier and reaches",
+      ok := ((List.range 4).map (fun k => k + 1)).all (fun k =>
+        reaches [s!"/nsfw/{snapTier (k.toFloat + 0.4)}"] && reaches [s!"/nsfw/{snapTier (k.toFloat - 0.4)}"]) }
+  ]
+
 def run : IO UInt32 := do
   let dom ← IO.FS.readFile "domains/campus-sample.jsonld"
   let prob ← IO.FS.readFile "problems/campus-sample.jsonld"
@@ -564,7 +609,7 @@ def run : IO UInt32 := do
   let uy ← unigoalChecks "simple_hgn"
   let ut ← unigoalChecks "pyhop_simple_travel_example"
   let cc ← composeChecks
-  let checks := checks ++ campusChecks dom prob gold rdom rprob ++ atelierChecks adom aprog agold ++ frontierChecks adom ++ g ++ pc ++ kc ++ ec ++ gc ++ vc ++ bc ++ bh ++ uh ++ ug ++ ul ++ us ++ uy ++ ut ++ cc
+  let checks := checks ++ campusChecks dom prob gold rdom rprob ++ atelierChecks adom aprog agold ++ jankyLmChecks adom ++ frontierChecks adom ++ g ++ pc ++ kc ++ ec ++ gc ++ vc ++ bc ++ bh ++ uh ++ ug ++ ul ++ us ++ uy ++ ut ++ cc
   for c in checks do
     let tag := if c.ok then "ok  " else "FAIL"
     IO.println s!"  [{tag}] {c.name}"
