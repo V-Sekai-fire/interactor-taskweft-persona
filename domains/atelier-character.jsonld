@@ -1,0 +1,505 @@
+{
+ "@context": {
+  "VSEKAI": "https://v-sekai.org/",
+  "domain": "VSEKAI:planning/domain/"
+ },
+ "@type": "domain:Definition",
+ "name": "atelier_character",
+ "source": "interactor-taskweft-persona",
+ "version": "0.1.0",
+ "description": "Character generation for the Anime Atelier editor and Companion: settle-N holds when the previous stage is settled and the tokens it spends are acquired, and acquire-token-T takes a token. Stage 1 is the base body, 2 the face, 3 the hair, 4 the outfit, 5 the pose, 6 the voice and 7 the export. The nsfw ladder is uncensored: 1 swimsuit, 2 lingerie, 3 sheer and 4 nude, each held only when the previous tier and the outfit stage hold. Variables are declared here and given their values by a problem.",
+ "variables": [
+  {
+   "name": "char",
+   "type": "int",
+   "description": "1 when a generation stage is settled.",
+   "init": {}
+  },
+  {
+   "name": "nsfw",
+   "type": "int",
+   "description": "1 when an exposure tier is held, uncensored.",
+   "init": {}
+  },
+  {
+   "name": "token",
+   "type": "int",
+   "description": "1 when a token is acquired.",
+   "init": {}
+  }
+ ],
+ "actions": {
+  "acquire-token-gpu": {
+   "params": [],
+   "body": [
+    {
+     "pointer/set": "/token/gpu",
+     "value": 1
+    }
+   ]
+  },
+  "acquire-token-pack": {
+   "params": [],
+   "body": [
+    {
+     "pointer/set": "/token/pack",
+     "value": 1
+    }
+   ]
+  },
+  "acquire-token-solver": {
+   "params": [],
+   "body": [
+    {
+     "pointer/set": "/token/solver",
+     "value": 1
+    }
+   ]
+  },
+  "settle-1": {
+   "params": [],
+   "body": [
+    {
+     "eval": {
+      "type": "pointer/ge",
+      "pointer": "/token/gpu",
+      "value": 1
+     }
+    },
+    {
+     "pointer/set": "/char/1",
+     "value": 1
+    }
+   ]
+  },
+  "settle-2": {
+   "params": [],
+   "body": [
+    {
+     "eval": {
+      "type": "pointer/ge",
+      "pointer": "/char/1",
+      "value": 1
+     }
+    },
+    {
+     "eval": {
+      "type": "pointer/ge",
+      "pointer": "/token/pack",
+      "value": 1
+     }
+    },
+    {
+     "pointer/set": "/char/2",
+     "value": 1
+    }
+   ]
+  },
+  "settle-3": {
+   "params": [],
+   "body": [
+    {
+     "eval": {
+      "type": "pointer/ge",
+      "pointer": "/char/2",
+      "value": 1
+     }
+    },
+    {
+     "eval": {
+      "type": "pointer/ge",
+      "pointer": "/token/gpu",
+      "value": 1
+     }
+    },
+    {
+     "pointer/set": "/char/3",
+     "value": 1
+    }
+   ]
+  },
+  "settle-4": {
+   "params": [],
+   "body": [
+    {
+     "eval": {
+      "type": "pointer/ge",
+      "pointer": "/char/3",
+      "value": 1
+     }
+    },
+    {
+     "eval": {
+      "type": "pointer/ge",
+      "pointer": "/token/solver",
+      "value": 1
+     }
+    },
+    {
+     "pointer/set": "/char/4",
+     "value": 1
+    }
+   ]
+  },
+  "settle-5": {
+   "params": [],
+   "body": [
+    {
+     "eval": {
+      "type": "pointer/ge",
+      "pointer": "/char/4",
+      "value": 1
+     }
+    },
+    {
+     "pointer/set": "/char/5",
+     "value": 1
+    }
+   ]
+  },
+  "settle-6": {
+   "params": [],
+   "body": [
+    {
+     "eval": {
+      "type": "pointer/ge",
+      "pointer": "/char/5",
+      "value": 1
+     }
+    },
+    {
+     "eval": {
+      "type": "pointer/ge",
+      "pointer": "/token/gpu",
+      "value": 1
+     }
+    },
+    {
+     "pointer/set": "/char/6",
+     "value": 1
+    }
+   ]
+  },
+  "settle-7": {
+   "params": [],
+   "body": [
+    {
+     "eval": {
+      "type": "pointer/ge",
+      "pointer": "/char/6",
+      "value": 1
+     }
+    },
+    {
+     "pointer/set": "/char/7",
+     "value": 1
+    }
+   ]
+  },
+  "expose-1": {
+   "params": [],
+   "body": [
+    {
+     "eval": {
+      "type": "pointer/ge",
+      "pointer": "/char/4",
+      "value": 1
+     }
+    },
+    {
+     "pointer/set": "/nsfw/1",
+     "value": 1
+    }
+   ]
+  },
+  "expose-2": {
+   "params": [],
+   "body": [
+    {
+     "eval": {
+      "type": "pointer/ge",
+      "pointer": "/nsfw/1",
+      "value": 1
+     }
+    },
+    {
+     "pointer/set": "/nsfw/2",
+     "value": 1
+    }
+   ]
+  },
+  "expose-3": {
+   "params": [],
+   "body": [
+    {
+     "eval": {
+      "type": "pointer/ge",
+      "pointer": "/nsfw/2",
+      "value": 1
+     }
+    },
+    {
+     "pointer/set": "/nsfw/3",
+     "value": 1
+    }
+   ]
+  },
+  "expose-4": {
+   "params": [],
+   "body": [
+    {
+     "eval": {
+      "type": "pointer/ge",
+      "pointer": "/nsfw/3",
+      "value": 1
+     }
+    },
+    {
+     "eval": {
+      "type": "pointer/ge",
+      "pointer": "/token/solver",
+      "value": 1
+     }
+    },
+    {
+     "pointer/set": "/nsfw/4",
+     "value": 1
+    }
+   ]
+  }
+ },
+ "methods": {
+  "/token/gpu": {
+   "alternatives": [
+    {
+     "name": "acquire",
+     "subtasks": [
+      [
+       "acquire-token-gpu"
+      ]
+     ]
+    }
+   ]
+  },
+  "/token/pack": {
+   "alternatives": [
+    {
+     "name": "acquire",
+     "subtasks": [
+      [
+       "acquire-token-pack"
+      ]
+     ]
+    }
+   ]
+  },
+  "/token/solver": {
+   "alternatives": [
+    {
+     "name": "acquire",
+     "subtasks": [
+      [
+       "acquire-token-solver"
+      ]
+     ]
+    }
+   ]
+  },
+  "/char/1": {
+   "alternatives": [
+    {
+     "name": "settle",
+     "subtasks": [
+      [
+       "goal",
+       "/token/gpu"
+      ],
+      [
+       "settle-1"
+      ]
+     ]
+    }
+   ]
+  },
+  "/char/2": {
+   "alternatives": [
+    {
+     "name": "settle",
+     "subtasks": [
+      [
+       "goal",
+       "/char/1"
+      ],
+      [
+       "goal",
+       "/token/pack"
+      ],
+      [
+       "settle-2"
+      ]
+     ]
+    }
+   ]
+  },
+  "/char/3": {
+   "alternatives": [
+    {
+     "name": "settle",
+     "subtasks": [
+      [
+       "goal",
+       "/char/2"
+      ],
+      [
+       "goal",
+       "/token/gpu"
+      ],
+      [
+       "settle-3"
+      ]
+     ]
+    }
+   ]
+  },
+  "/char/4": {
+   "alternatives": [
+    {
+     "name": "settle",
+     "subtasks": [
+      [
+       "goal",
+       "/char/3"
+      ],
+      [
+       "goal",
+       "/token/solver"
+      ],
+      [
+       "settle-4"
+      ]
+     ]
+    }
+   ]
+  },
+  "/char/5": {
+   "alternatives": [
+    {
+     "name": "settle",
+     "subtasks": [
+      [
+       "goal",
+       "/char/4"
+      ],
+      [
+       "settle-5"
+      ]
+     ]
+    }
+   ]
+  },
+  "/char/6": {
+   "alternatives": [
+    {
+     "name": "settle",
+     "subtasks": [
+      [
+       "goal",
+       "/char/5"
+      ],
+      [
+       "goal",
+       "/token/gpu"
+      ],
+      [
+       "settle-6"
+      ]
+     ]
+    }
+   ]
+  },
+  "/char/7": {
+   "alternatives": [
+    {
+     "name": "settle",
+     "subtasks": [
+      [
+       "goal",
+       "/char/6"
+      ],
+      [
+       "settle-7"
+      ]
+     ]
+    }
+   ]
+  },
+  "/nsfw/1": {
+   "alternatives": [
+    {
+     "name": "expose",
+     "subtasks": [
+      [
+       "goal",
+       "/char/4"
+      ],
+      [
+       "expose-1"
+      ]
+     ]
+    }
+   ]
+  },
+  "/nsfw/2": {
+   "alternatives": [
+    {
+     "name": "expose",
+     "subtasks": [
+      [
+       "goal",
+       "/nsfw/1"
+      ],
+      [
+       "expose-2"
+      ]
+     ]
+    }
+   ]
+  },
+  "/nsfw/3": {
+   "alternatives": [
+    {
+     "name": "expose",
+     "subtasks": [
+      [
+       "goal",
+       "/nsfw/2"
+      ],
+      [
+       "expose-3"
+      ]
+     ]
+    }
+   ]
+  },
+  "/nsfw/4": {
+   "alternatives": [
+    {
+     "name": "expose",
+     "subtasks": [
+      [
+       "goal",
+       "/nsfw/3"
+      ],
+      [
+       "goal",
+       "/token/solver"
+      ],
+      [
+       "expose-4"
+      ]
+     ]
+    }
+   ]
+  }
+ }
+}
