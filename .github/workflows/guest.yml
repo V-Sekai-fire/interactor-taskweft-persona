@@ -4,7 +4,7 @@
 #
 # The body is the persona's Lean, compiled for riscv64 and linked into a
 # sandbox-api guest, so the host calls it with Godot's own String (guest/main.cpp).
-# Two pieces of workspace machinery build it: contract-guest-runtime (sandbox_api
+# Two pieces of workspace machinery build it: contract-runtime-guest (sandbox_api
 # and the guest's API registration) and interactor-lean-guest (the Lean runtime
 # and Init for riscv64).
 #
@@ -41,7 +41,7 @@ jobs:
       - name: The goal manifest's sibling checkouts
         working-directory: weft
         run: |
-          for p in 2-contract/guest-runtime:contract-guest-runtime \
+          for p in 2-contract/guest-runtime:contract-runtime-guest \
                    3-interactor/lean-guest:interactor-lean-guest \
                    5-repository/riscv64-sysroot:repository-riscv64-sysroot; do
             git clone -q --depth 1 "https://github.com/V-Sekai-fire/${p#*:}" "${p%%:*}"
