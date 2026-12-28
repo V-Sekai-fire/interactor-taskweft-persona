@@ -1,7 +1,7 @@
 # The persona guest: a riscv64 godot-sandbox ELF whose body is the persona's Lean.
 #
 # Two pieces of workspace machinery, both from the goal manifest's siblings:
-#   * contract-guest-runtime's `cmake/guest_runtime.cmake` gives `sandbox_api`
+#   * contract-runtime-guest's `cmake/guest_runtime.cmake` gives `sandbox_api`
 #     and `add_sandbox_program`, so the guest's surface is a set of Godot-typed
 #     functions (guest/main.cpp) rather than a hand-rolled C ABI. sandbox-api's
 #     api.cpp emits the `.sandbox_variant` marker for the Variant size it was
@@ -20,10 +20,10 @@
 cmake_minimum_required(VERSION 3.20)
 project(persona_guest C CXX)
 
-set(GUEST_RUNTIME_ROOT "" CACHE PATH "contract-guest-runtime checkout")
+set(GUEST_RUNTIME_ROOT "" CACHE PATH "contract-runtime-guest checkout")
 set(LEAN_GUEST_DIR "" CACHE PATH "interactor-lean-guest checkout")
 if(NOT GUEST_RUNTIME_ROOT OR NOT LEAN_GUEST_DIR)
-  message(FATAL_ERROR "pass -DGUEST_RUNTIME_ROOT=<contract-guest-runtime> and -DLEAN_GUEST_DIR=<interactor-lean-guest>")
+  message(FATAL_ERROR "pass -DGUEST_RUNTIME_ROOT=<contract-runtime-guest> and -DLEAN_GUEST_DIR=<interactor-lean-guest>")
 endif()
 
 # --strip-debug, never -s: the host resolves every guest function through .symtab.
